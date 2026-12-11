@@ -1,0 +1,23 @@
+# Use on a server, on top of docker-compose.yml. Secrets come from .env.
+x-env: &env
+  DATABASE_URL: postgres://postgres:${DB_PASSWORD:?}@postgres:5432/postgres?sslmode=disable
+  API_TOKENS: ${API_TOKENS:?}
+
+services:
+  api: {environment: *env, restart: unless-stopped}
+  worker: {environment: *env, restart: unless-stopped}
+  postgres:
+    environment: {POSTGRES_PASSWORD: "${DB_PASSWORD:?}"}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    restart: unless-stopped
+  redis:
+    volumes: ["redisdata:/data"]
+    restart: unless-stopped
+  caddy:
+    image: caddy:2-alpine
+    environment: {DOMAIN: "${DOMAIN:?}"}
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddydata:/data"]
+    restart: unless-stopped
+
+volumes: {pgdata: {}, redisdata: {}, caddydata: {}}

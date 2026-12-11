@@ -1,0 +1,32 @@
+# One API and two workers. The tokens and password are for local use only.
+x-app: &app
+  build: .
+  environment: &env
+    DATABASE_URL: postgres://postgres:local@postgres:5432/postgres?sslmode=disable
+    REDIS_URL: redis://redis:6379
+    ADDR: 0.0.0.0:8080
+    ROLES: api
+    API_TOKENS: live:service:service-token,alice:moderator:alice-token,bob:moderator:bob-token,ops:admin:admin-token
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_healthy}
+
+services:
+  api:
+    <<: *app
+    ports: ["127.0.0.1:8080:8080"]
+  worker:
+    <<: *app
+    environment: {<<: *env, ROLES: worker}
+    deploy: {replicas: 2}
+  postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_PASSWORD: local}
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck: {test: [CMD, pg_isready, -U, postgres], interval: 2s, retries: 15}
+  redis:
+    image: redis:8-alpine
+    # The queue lives here: persist it, and never evict it to save memory.
+    command: [redis-server, --appendonly, "yes", --maxmemory-policy, noeviction]
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck: {test: [CMD, redis-cli, ping], interval: 2s, retries: 15}

@@ -1,0 +1,22 @@
+# A candidate policy. It is evaluated on the same signals as live.yaml and its
+# verdicts are recorded, but it never affects anyone. Compare the two with
+# GET /v1/stats/shadow before promoting it. Only `rules` is used; terms and
+# strikes come from the live policy.
+version: "2026-12-10-candidate"
+
+rules:
+  - {id: threat-terms, signal: keyword, category: threat, min: 1, action: enforce, points: 5}
+  - {id: scam-terms, signal: keyword, category: scam, min: 1, action: enforce, points: 2}
+  - {id: solicitation-terms, signal: keyword, category: solicitation, min: 1, action: review, points: 1, sla: 30m}
+  - {id: harassment-terms, signal: keyword, category: harassment, min: 1, action: review, points: 2, sla: 15m}
+  - {id: comment-flood, signal: flood, category: spam, min: 8, action: enforce, points: 1}
+  - {id: coordinated-spam, signal: coordinated, category: spam, min: 10, action: review, points: 2, sla: 10m}
+  - {id: many-reports, signal: reports, category: reported, min: 5, action: review, points: 3, sla: 5m}
+  - {id: nudity-certain, signal: model, category: nudity, min: 0.95, action: enforce, points: 6}
+  - {id: nudity-likely, signal: model, category: nudity, min: 0.70, action: review, points: 6, sla: 1m}
+
+strikes:
+  ttl: 2160h
+  cooldown: 10m
+  ladder:
+    - {points: 1, name: warning}

@@ -1,0 +1,29 @@
+# The policy that takes effect. Detectors only measure; every threshold is here.
+version: "2026-12-01"
+
+# Matched as whole words after normalization (leetspeak, accents, s.p.a.c.i.n.g).
+terms:
+  scam: ["free coins", "double your gifts", "send me your password"]
+  solicitation: ["buy followers", "cheap followers", "dm me on telegram"]
+  harassment: ["nobody likes you", "you are worthless", "quit the app loser"]
+  threat: ["i will find you", "i know where you live"]
+
+rules:
+  - {id: threat-terms, signal: keyword, category: threat, min: 1, action: review, points: 5, sla: 2m}
+  - {id: scam-terms, signal: keyword, category: scam, min: 1, action: enforce, points: 2}
+  - {id: solicitation-terms, signal: keyword, category: solicitation, min: 1, action: enforce, points: 1}
+  - {id: harassment-terms, signal: keyword, category: harassment, min: 1, action: review, points: 2, sla: 15m}
+  - {id: comment-flood, signal: flood, category: spam, min: 15, action: enforce, points: 1}
+  - {id: coordinated-spam, signal: coordinated, category: spam, min: 10, action: review, points: 2, sla: 10m}
+  - {id: many-reports, signal: reports, category: reported, min: 5, action: review, points: 3, sla: 5m}
+  - {id: nudity-certain, signal: model, category: nudity, min: 0.97, action: enforce, points: 6}
+  - {id: nudity-likely, signal: model, category: nudity, min: 0.75, action: review, points: 6, sla: 1m}
+
+strikes:
+  ttl: 2160h # 90 days
+  cooldown: 10m
+  ladder:
+    - {points: 1, name: warning}
+    - {points: 3, name: comment_mute, blocks: [comment], duration: 24h}
+    - {points: 6, name: live_suspension, blocks: [comment, go_live], duration: 168h}
+    - {points: 10, name: permanent_ban, blocks: [comment, go_live]}

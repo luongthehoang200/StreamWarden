@@ -1,0 +1,5 @@
+{$DOMAIN} {
+	@internal path /metrics /readyz
+	respond @internal 404
+	reverse_proxy api:8080
+}
