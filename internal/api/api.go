@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 
@@ -103,12 +104,20 @@ func (s *Server) ingest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) permissions(w http.ResponseWriter, r *http.Request) {
-	p, err := s.Perms.Get(r.Context(), r.PathValue("id"))
+	id := r.PathValue("id")
+	if !storable(w, id) {
+		return
+	}
+	p, err := s.Perms.Get(r.Context(), id)
 	result(w, r, p, err)
 }
 
 func (s *Server) strikes(w http.ResponseWriter, r *http.Request) {
-	k, err := s.Store.Strikes(r.Context(), r.PathValue("id"))
+	id := r.PathValue("id")
+	if !storable(w, id) {
+		return
+	}
+	k, err := s.Store.Strikes(r.Context(), id)
 	result(w, r, map[string]any{"strikes": orEmpty(k)}, err)
 }
 
@@ -123,6 +132,9 @@ func (s *Server) openAppeal(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.UserID == "" || in.Reason == "" || len(in.Reason) > 2000 {
 		fail(w, http.StatusBadRequest, "user_id and a reason of at most 2000 bytes are required")
+		return
+	}
+	if !storable(w, in.UserID, in.Reason) {
 		return
 	}
 	appeal, err := s.Store.OpenAppeal(r.Context(), id, in.UserID, in.Reason)
@@ -149,6 +161,9 @@ func (s *Server) resolve(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Verdict != "violation" && in.Verdict != "clear" {
 		fail(w, http.StatusBadRequest, "verdict must be violation or clear")
+		return
+	}
+	if !storable(w, in.LeaseToken) {
 		return
 	}
 	user, changed, err := s.Store.ResolveCase(r.Context(), id, in.LeaseToken, caller(r).Name, in.Verdict)
@@ -251,6 +266,17 @@ func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 		fail(w, http.StatusBadRequest, "id must be a number")
 	}
 	return id, err == nil
+}
+
+// storable refuses text that Postgres would reject with an error.
+func storable(w http.ResponseWriter, values ...string) bool {
+	for _, v := range values {
+		if !utf8.ValidString(v) || strings.ContainsRune(v, 0) {
+			fail(w, http.StatusBadRequest, "text must be valid UTF-8 without NUL characters")
+			return false
+		}
+	}
+	return true
 }
 
 // since reads ?hours=N, defaulting to the last day.

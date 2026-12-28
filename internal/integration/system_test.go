@@ -231,6 +231,13 @@ func TestHTTPEndToEnd(t *testing.T) {
 	call("service-token", "POST", "/v1/events", `{"evnts":[]}`, 400)
 	call("alice-token", "POST", "/v1/cases/claim", "", 204)
 
+	// Text Postgres cannot store is the caller's mistake, not a server error.
+	call("service-token", "GET", "/v1/users/a%00b/permissions", "", 400)
+	call("service-token", "GET", "/v1/users/%ff/strikes", "", 400)
+	call("service-token", "POST", "/v1/strikes/1/appeals", `{"user_id":"u","reason":"a\u0000b"}`, 400)
+	call("service-token", "POST", "/v1/strikes/1/appeals", `{"user_id":"u\u0000","reason":"x"}`, 400)
+	call("alice-token", "POST", "/v1/cases/1/resolve", `{"lease_token":"\u0000","verdict":"clear"}`, 400)
+
 	// A NUL byte must not shield a comment from moderation.
 	call("service-token", "POST", "/v1/events", `{"events":[
 		{"id":"1","type":"comment","room_id":"r","user_id":"troll","text":"i know where you\u0000 live"},

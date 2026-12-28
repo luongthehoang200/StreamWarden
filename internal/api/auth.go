@@ -47,7 +47,11 @@ func ParseTokens(s string) (Tokens, error) {
 			return nil, fmt.Errorf("token name %q is duplicated or reserved", p.Name)
 		}
 		names[p.Name] = true
-		t[sha256.Sum256([]byte(parts[2]))] = p
+		hash := sha256.Sum256([]byte(parts[2]))
+		if other, ok := t[hash]; ok {
+			return nil, fmt.Errorf("%s and %s have the same token", other.Name, p.Name)
+		}
+		t[hash] = p
 	}
 	return t, nil
 }
