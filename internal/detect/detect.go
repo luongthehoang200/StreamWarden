@@ -65,7 +65,8 @@ func (d *Detector) Detect(ctx context.Context, e event.Event) ([]Signal, error) 
 }
 
 func (d *Detector) comment(ctx context.Context, e event.Event) ([]Signal, error) {
-	text := Normalize(e.Text)
+	words := splitWords(e.Text)
+	text := strings.Join(joinSpelledOut(words), " ")
 
 	pipe := d.rdb.TxPipeline()
 	flood := window(ctx, pipe, key("flood", e.RoomID, e.UserID), e.ID, e.ReceivedAt, floodWindow)
@@ -83,7 +84,7 @@ func (d *Detector) comment(ctx context.Context, e event.Event) ([]Signal, error)
 	if same != nil {
 		signals = append(signals, Signal{Coordinated, "spam", float64(same.Val())})
 	}
-	for category, n := range d.matcher.Match(text) {
+	for category, n := range d.matcher.match(words) {
 		signals = append(signals, Signal{Keyword, category, float64(n)})
 	}
 	slices.SortFunc(signals, func(a, b Signal) int {

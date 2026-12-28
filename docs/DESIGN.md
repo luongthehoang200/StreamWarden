@@ -106,6 +106,8 @@ The backlog is sampled every 100 ms, so it can overshoot by what arrives in that
 
 - The blocklist is whole-word and does not catch lookalike letters from other alphabets
   (Cyrillic "а" for Latin "a"). Collapsing doubled letters means "hoop" also matches "hop".
+  A phrase also matches with its spaces left out, so avoid terms that run together into an
+  innocent word.
 - There is no nudity model here. `model_score` is where an upstream model's result arrives.
 - Policies are read at startup, so changing one means a rolling restart.
 - `decisions` grows without limit. In production it would be partitioned by day and old

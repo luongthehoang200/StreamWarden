@@ -39,20 +39,61 @@ func TestMatcherWholeWordsOnly(t *testing.T) {
 		"free coinsurance": 0,
 		"FR33 C0INS now":   1,
 	} {
-		if got := m.Match(Normalize(text))["x"]; got != want {
+		if got := m.Match(text)["x"]; got != want {
 			t.Errorf("%q: %d hits, want %d", text, got, want)
 		}
 	}
 }
 
+func TestMatcherSeesThroughMovedWordBreaks(t *testing.T) {
+	m := NewMatcher(map[string][]string{
+		"scam": {"free coins"}, "ad": {"dm me on telegram"}, "word": {"scam"}, "number": {"100"},
+	})
+	for text, want := range map[string]string{
+		"f.r.e.e c.o.i.n.s":         "scam",
+		"f r e e   c o i n s":       "scam",
+		"F.R.3.3 coins":             "scam",
+		"free c.o.i.n.s 4 u":        "scam", // the run goes on after the term
+		"i 2 f r e e c 0 i n s":     "scam", // and starts before it
+		"get freecoins now":         "scam",
+		"d m m e on telegram":       "ad", // the doubled m spans two words
+		"dmmeontelegram":            "ad",
+		"dm me ontelegram":          "ad",
+		"a s c a m":                 "word",
+		"1 0 0":                     "number",
+		"freecoinsurance":           "",
+		"carefree coins":            "",
+		"sc am":                     "", // two real words, not a spelled-out one
+		"disc a member":             "",
+		"these are free, coin shop": "",
+	} {
+		wantHits := map[string]int{}
+		if want != "" {
+			wantHits[want] = 1
+		}
+		if got := m.Match(text); !maps.Equal(got, wantHits) {
+			t.Errorf("%q: got %v, want %v", text, got, wantHits)
+		}
+	}
+}
+
+func TestTermInTwoCategoriesHitsBoth(t *testing.T) {
+	m := NewMatcher(map[string][]string{"a": {"free coins", "FREE COINS"}, "b": {"free coins"}})
+	if got, want := m.Match("free coins"), map[string]int{"a": 1, "b": 1}; !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 // The automaton must agree with the obvious slow search on random input. A tiny
-// alphabet makes overlapping terms and fail links common.
+// alphabet makes overlapping terms and fail links common. No two of the words run
+// together into a third, because the matcher sees through that and the slow search
+// does not.
 func TestMatcherAgreesWithNaiveSearch(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	phrase := func(maxWords int) string {
 		var words []string
 		for range 1 + r.IntN(maxWords) {
-			words = append(words, []string{"ab", "ba", "aba", "bab", "cab"}[r.IntN(5)])
+			words = append(words, []string{"ab", "aba", "bab", "cab", "cac"}[r.IntN(5)])
 		}
 		return strings.Join(words, " ")
 	}
@@ -98,7 +139,7 @@ func BenchmarkDetectText(b *testing.B) {
 		m := NewMatcher(terms)
 		b.Run(fmt.Sprintf("terms=%d", n), func(b *testing.B) {
 			for b.Loop() {
-				m.Match(Normalize("hey everyone welcome to the stream, hope you are all having a great day"))
+				m.Match("hey everyone welcome to the stream, hope you are all having a great day")
 			}
 		})
 	}
