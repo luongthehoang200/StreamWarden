@@ -91,6 +91,47 @@ func TestRepeatSignalsShareACase(t *testing.T) {
 	}
 }
 
+func TestEvidenceAfterClaimGetsItsOwnCase(t *testing.T) {
+	f := setup(t, strikes)
+	apply := func(id string, points int) {
+		t.Helper()
+		_, err := f.store.Apply(f.ctx, decision(id, "u", "threat", policy.Review, points))
+		f.must(err)
+	}
+	apply("seen", 2)
+	first, err := f.store.ClaimCase(f.ctx, "alice", time.Minute)
+	f.must(err)
+	apply("late", 5)
+	apply("later", 5) // joins the new case
+	_, _, err = f.store.ResolveCase(f.ctx, first.ID, first.LeaseToken, "alice", "clear")
+	f.must(err)
+
+	second, err := f.store.ClaimCase(f.ctx, "bob", time.Minute)
+	f.must(err)
+	if second.ID == first.ID || second.Hits != 2 || second.Points != 5 {
+		t.Errorf("got case %d hits=%d points=%d, want a new case with 2 hits and 5 points", second.ID, second.Hits, second.Points)
+	}
+	if n := f.count(`SELECT hits FROM cases WHERE id = $1`, first.ID); n != 1 {
+		t.Errorf("the cleared case has %d hits, want only the 1 alice saw", n)
+	}
+}
+
+// Databases created before claimed cases were closed to new evidence.
+func TestOldCaseIndexIsReplaced(t *testing.T) {
+	f := setup(t, strikes)
+	_, err := f.db.Exec(f.ctx, `DROP INDEX cases_open;
+		CREATE UNIQUE INDEX cases_unresolved ON cases (user_id, room_id, category) WHERE status <> 'resolved'`)
+	f.must(err)
+	s, err := store.Open(f.ctx, env.DatabaseURL, strikes)
+	f.must(err)
+	s.Close()
+	if n := f.count(`SELECT count(*) FROM pg_indexes WHERE indexname = 'cases_unresolved'`); n != 0 {
+		t.Error("the old index is still there")
+	}
+	_, err = f.store.Apply(f.ctx, decision("e", "u", "threat", policy.Review, 1))
+	f.must(err)
+}
+
 func TestModeratorsNeverShareACase(t *testing.T) {
 	f := setup(t, strikes)
 	const cases = 60

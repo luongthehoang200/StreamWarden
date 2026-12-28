@@ -51,7 +51,9 @@ func (s *Store) Apply(ctx context.Context, d Decision) (changed bool, err error)
 }
 
 // openCase adds a case to the review queue, or folds the event into the account's
-// unresolved case for the same room and category.
+// open case for the same room and category. A claimed case is left alone: its
+// moderator has already read the evidence, and their verdict must not cover
+// something they never saw.
 func openCase(ctx context.Context, tx pgx.Tx, d Decision) error {
 	const maxEvidence = 5
 	e, r := d.Event, d.Live.Rule
@@ -61,7 +63,7 @@ func openCase(ctx context.Context, tx pgx.Tx, d Decision) error {
 	_, err := tx.Exec(ctx, `
 		INSERT INTO cases (user_id, room_id, category, rule_id, points, evidence, due_at)
 		VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp() + make_interval(secs => $7))
-		ON CONFLICT (user_id, room_id, category) WHERE status <> 'resolved' DO UPDATE SET
+		ON CONFLICT (user_id, room_id, category) WHERE status = 'open' DO UPDATE SET
 			hits     = cases.hits + 1,
 			due_at   = LEAST(cases.due_at, EXCLUDED.due_at),
 			rule_id  = CASE WHEN EXCLUDED.points > cases.points THEN EXCLUDED.rule_id ELSE cases.rule_id END,

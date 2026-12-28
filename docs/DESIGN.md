@@ -72,6 +72,9 @@ Moderators claim with `FOR UPDATE SKIP LOCKED`, so they neither wait for each ot
 the same case. The lease token works as a fencing token: if a lease ran out and the case
 went to someone else, the first moderator's late verdict is refused.
 
+Repeat signals join an account's open case. Once a moderator has claimed it, they start a new
+case instead, so a verdict never covers evidence that arrived after the moderator looked.
+
 ## 6. Overload
 
 When the backlog reaches its limit, the API answers `503` with `Retry-After`. Judging a

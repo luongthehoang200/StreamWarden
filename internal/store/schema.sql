@@ -43,8 +43,10 @@ CREATE TABLE IF NOT EXISTS cases (
     verdict          text        CHECK (verdict IN ('violation', 'clear')),
     resolved_at      timestamptz
 );
--- Repeat signals join the unresolved case instead of flooding the queue.
-CREATE UNIQUE INDEX IF NOT EXISTS cases_unresolved ON cases (user_id, room_id, category) WHERE status <> 'resolved';
+-- Repeat signals join the open case instead of flooding the queue. Once it is
+-- claimed they start a new one, so nothing is resolved without being seen.
+DROP INDEX IF EXISTS cases_unresolved; -- the older rule: joined claimed cases too
+CREATE UNIQUE INDEX IF NOT EXISTS cases_open ON cases (user_id, room_id, category) WHERE status = 'open';
 CREATE INDEX IF NOT EXISTS cases_queue ON cases (due_at) WHERE status <> 'resolved';
 
 -- A strike and the penalty it caused. Exactly one of event_id / case_id is set.
