@@ -4,8 +4,8 @@ x-env: &env
   API_TOKENS: ${API_TOKENS:?}
 
 services:
-  api: {environment: *env, restart: unless-stopped}
-  worker: {environment: *env, restart: unless-stopped}
+  api: {image: &image "ghcr.io/luongthehoang200/streamwarden:${VERSION:-latest}", environment: *env, restart: unless-stopped}
+  worker: {image: *image, environment: *env, restart: unless-stopped}
   postgres:
     environment: {POSTGRES_PASSWORD: "${DB_PASSWORD:?}"}
     volumes: ["pgdata:/var/lib/postgresql/data"]

@@ -112,4 +112,17 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 Create `.env` only once: changing `DB_PASSWORD` later does not change it in the existing
 database. Caddy gets the HTTPS certificate and keeps `/metrics` and `/readyz` private.
 
+CI tests every push to `main` and then publishes `ghcr.io/luongthehoang200/streamwarden`, tagged
+`latest` and with the commit id. To update the server to it without building there:
+
+```bash
+git pull
+export VERSION=latest   # or a full commit id, to pin or roll back
+f="-f docker-compose.yml -f docker-compose.prod.yml"
+docker compose $f pull && docker compose $f up -d --no-build
+```
+
+A new package on GitHub starts out private: make it public in its settings, or run
+`docker login ghcr.io` on the server first.
+
 [docs/DESIGN.md](docs/DESIGN.md) explains the decisions, their costs and the known limits.

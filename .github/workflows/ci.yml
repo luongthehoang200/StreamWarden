@@ -1,6 +1,6 @@
 name: ci
 on:
-  push: {branches: [main]}
+  push: {branches: [main, 'claude/**']}
   pull_request:
 permissions: {contents: read}
 jobs:
@@ -32,3 +32,26 @@ jobs:
           TEST_DATABASE_URL: postgres://postgres:ci@127.0.0.1:5432/postgres?sslmode=disable
           TEST_REDIS_URL: redis://127.0.0.1:6379
       - run: docker build .
+
+  # Every commit on main that passes the tests becomes an image, tagged with its
+  # commit id and as latest.
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: {contents: read, packages: write}
+    concurrency: publish
+    env:
+      IMAGE: ghcr.io/luongthehoang200/streamwarden
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to the GitHub registry
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          TOKEN: ${{ github.token }}
+      - name: Build and push
+        run: |
+          docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" .
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
