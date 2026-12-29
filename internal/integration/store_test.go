@@ -73,6 +73,40 @@ func TestCooldownMakesABurstOneOffence(t *testing.T) {
 	}
 }
 
+func TestCooldownDoesNotCancelAWorseConfirmedViolation(t *testing.T) {
+	rules := strikes
+	rules.Cooldown = time.Hour
+	f := setup(t, rules)
+	apply := func(id string, action policy.Action, points int) {
+		t.Helper()
+		_, err := f.store.Apply(f.ctx, decision(id, "u", "spam", action, points))
+		f.must(err)
+	}
+	confirm := func(id string, points int) (struck bool) {
+		t.Helper()
+		apply(id, policy.Review, points)
+		c, err := f.store.ClaimCase(f.ctx, "alice", time.Minute)
+		f.must(err)
+		_, struck, err = f.store.ResolveCase(f.ctx, c.ID, c.LeaseToken, "alice", "violation")
+		f.must(err)
+		return struck
+	}
+	apply("auto", policy.Enforce, 1)
+	if confirm("equal", 1) {
+		t.Error("an equal violation in the cooldown is the same offence, but was struck again")
+	}
+	if !confirm("worse", 6) {
+		t.Error("a 6-point violation was cancelled by a 1-point strike")
+	}
+	if confirm("worse again", 6) {
+		t.Error("the 6-point strike should absorb another of the same size")
+	}
+	apply("auto, bigger", policy.Enforce, 8)
+	if n := f.count(`SELECT count(*) FROM strikes`); n != 2 {
+		t.Errorf("%d strikes, want 2: automatic strikes stay subject to the cooldown", n)
+	}
+}
+
 func TestRepeatSignalsShareACase(t *testing.T) {
 	f := setup(t, strikes)
 	for i := range 8 {
