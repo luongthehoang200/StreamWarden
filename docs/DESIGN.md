@@ -30,7 +30,9 @@ Timestamps are taken with `clock_timestamp()` after the lock is held; `now()` is
 transaction's start time and could contradict the order of commits.
 
 A burst of 50 spam comments is one offence, so a second strike in the same category within
-the cooldown is ignored. The check happens under the same lock.
+the cooldown is ignored. The check happens under the same lock. The exception is a violation
+confirmed by a moderator that has more points than the recent strikes: a 1-point automatic
+strike must not cancel a 6-point verdict.
 
 *Cost:* strikes against one account are serial. That is the point, and one account is
 never struck often enough for it to matter.

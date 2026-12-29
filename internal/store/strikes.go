@@ -81,7 +81,11 @@ func (s *Store) strike(ctx context.Context, tx pgx.Tx, n newStrike) (bool, error
 		return false, err
 	}
 	for _, k := range h {
-		if k.Category == n.category && k.RevokedAt == nil && now.Sub(k.CreatedAt) < s.strikes.Cooldown {
+		// A violation confirmed by a moderator is only the same offence if the
+		// earlier strike was at least as big. Otherwise a trivial automatic strike
+		// would shield the account from a serious one.
+		absorbs := n.caseID == nil || k.Points >= n.points
+		if absorbs && k.Category == n.category && k.RevokedAt == nil && now.Sub(k.CreatedAt) < s.strikes.Cooldown {
 			return false, nil
 		}
 	}

@@ -17,7 +17,8 @@ const (
 type Strikes struct {
 	TTL time.Duration `yaml:"ttl"` // strikes stop counting after this long
 	// Cooldown: at most one strike per account and category in this period. A
-	// burst of 50 spam comments is one offence, not 50.
+	// burst of 50 spam comments is one offence, not 50. A violation confirmed by a
+	// moderator still counts if it has more points than the strikes before it.
 	Cooldown time.Duration `yaml:"cooldown"`
 	Ladder   []Step        `yaml:"ladder"` // ascending by Points
 }
