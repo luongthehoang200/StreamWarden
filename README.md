@@ -122,7 +122,6 @@ f="-f docker-compose.yml -f docker-compose.prod.yml"
 docker compose $f pull && docker compose $f up -d --no-build
 ```
 
-A new package on GitHub starts out private: make it public in its settings, or run
-`docker login ghcr.io` on the server first.
+The image is public, so the server needs no registry login.
 
 [docs/DESIGN.md](docs/DESIGN.md) explains the decisions, their costs and the known limits.
